@@ -1,19 +1,19 @@
 const { createOrUpdateRepo } = require("./createOrUpdateRepo");
 const { writeDailyLog } = require("./writeDailyLog");
 
-async function run() {
-  const token = process.env.TOKEN;
-  if (!token || !String(token).trim()) {
-    throw new Error("TOKEN is required to run the daily job.");
+async function run(args = process.argv.slice(2)) {
+  if (args.some(arg => !["--apply", "--create"].includes(arg))) throw new Error("Unknown option");
+  if (!args.includes("--apply")) {
+    return {preview:true, entry:"- " + new Date().toISOString().slice(0,10)};
   }
-
-  await createOrUpdateRepo();
-  const result = await writeDailyLog();
-  console.log(JSON.stringify(result));
+  await createOrUpdateRepo(args.includes("--create"));
+  return writeDailyLog();
 }
 
-run().catch((err) => {
-  console.error(err && err.stack ? err.stack : String(err));
-  process.exitCode = 1;
-});
-
+if (require.main === module) {
+  run().then(console.log).catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}
+module.exports = {run};

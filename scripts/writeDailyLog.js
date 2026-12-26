@@ -13,8 +13,11 @@ function todayIsoDate() {
 }
 
 async function writeDailyLog() {
-  const owner = process.env.GITHUB_USERNAME || "KozmikLojik";
-  const repo = process.env.REPO_NAME || "daily-grind-bot";
+  const owner = process.env.GITHUB_USERNAME;
+  const repo = process.env.REPO_NAME;
+  if (![owner,repo].every(x => x && /^[a-z0-9_-][a-z0-9_.-]*$/i.test(x))) {
+    throw new Error("Set GITHUB_USERNAME and REPO_NAME explicitly.");
+  }
 
   const logPath = "daily-log.md";
   const date = todayIsoDate();
@@ -25,7 +28,10 @@ async function writeDailyLog() {
 
   try {
     const existing = await request("GET", `/repos/${owner}/${repo}/contents/${encodeURIComponent(logPath)}`);
-    existingSha = existing.sha || null;
+    if (!existing?.sha || existing.encoding !== "base64" || typeof existing.content !== "string") {
+      throw new Error("Cannot read the existing log. Aborting update.");
+    }
+    existingSha = existing.sha;
     existingText = existing.content ? fromBase64Utf8(existing.content.replace(/\n/g, "")) : "";
   } catch (e) {
     if (e && e.status !== 404) throw e;
@@ -34,7 +40,7 @@ async function writeDailyLog() {
   const header = "# Daily Log\n\n";
   const baseText = existingText && existingText.trim() ? existingText : header;
 
-  if (baseText.includes(newLine.trim())) {
+  if (baseText.split(/\r?\n/).some(line => line.trim() === newLine.trim())) {
     return { owner, repo, path: logPath, updated: false, date };
   }
 
@@ -51,4 +57,3 @@ async function writeDailyLog() {
 }
 
 module.exports = { writeDailyLog };
-
