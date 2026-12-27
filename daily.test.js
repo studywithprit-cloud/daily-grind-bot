@@ -22,7 +22,7 @@ test("preview and updates with an in-memory GitHub substitute", async t => {
   assert.equal((await run(["--apply"])).updated,true);
   assert.equal((await run(["--apply"])).updated,false);
   assert.equal(writes,1);
-  assert.ok(log.startsWith("# Notes"));
+  assert.match(log, /^# Notes\r\n- \d{4}-\d{2}-\d{2}\r\n$/);
 });
 test("missing repository cannot be created implicitly",async t => {
   process.env.GITHUB_USERNAME = "sample";
@@ -33,4 +33,19 @@ test("missing repository cannot be created implicitly",async t => {
     return Response.json({}, {status:404});
   });
   await assert.rejects(run(["--apply"]),/unavailable/);
+});
+
+test("invalid files never trigger writes", async t => {
+  process.env.GITHUB_USERNAME = "sample";
+  process.env.REPO_NAME = "journal";
+  process.env.TOKEN = "dummy";
+  let content, writes = 0;
+  t.mock.method(global, "fetch", async (_, opts) => {
+    if (opts.method !== "GET") writes++;
+    return Response.json({sha:"v1",encoding:"base64",content});
+  });
+  for (content of ["%%%%", "/w=="]) {
+    await assert.rejects(require("./scripts/writeDailyLog").writeDailyLog());
+  }
+  assert.equal(writes, 0);
 });

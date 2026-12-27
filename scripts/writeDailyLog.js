@@ -5,7 +5,10 @@ function toBase64Utf8(s) {
 }
 
 function fromBase64Utf8(b64) {
-  return Buffer.from(String(b64), "base64").toString("utf8");
+  const encoded = b64.replace(/\s/g, "");
+  const bytes = Buffer.from(encoded, "base64");
+  if (bytes.toString("base64") !== encoded) throw new Error("Invalid log encoding");
+  return new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(bytes);
 }
 
 function todayIsoDate() {
@@ -21,7 +24,7 @@ async function writeDailyLog() {
 
   const logPath = "daily-log.md";
   const date = todayIsoDate();
-  const newLine = `- ${date}\n`;
+
 
   let existingSha = null;
   let existingText = "";
@@ -37,6 +40,8 @@ async function writeDailyLog() {
     if (e && e.status !== 404) throw e;
   }
 
+  const eol = existingText.includes("\r\n") ? "\r\n" : "\n";
+  const newLine = "- " + date + eol;
   const header = "# Daily Log\n\n";
   const baseText = existingText && existingText.trim() ? existingText : header;
 
@@ -45,7 +50,7 @@ async function writeDailyLog() {
   }
 
   const nextText =
-    baseText.endsWith("\n") ? `${baseText}${newLine}` : `${baseText}\n${newLine}`;
+    baseText.endsWith("\n") ? `${baseText}${newLine}` : `${baseText}${eol}${newLine}`;
 
   await request("PUT", `/repos/${owner}/${repo}/contents/${encodeURIComponent(logPath)}`, {
     message: `daily log ${date}`,
